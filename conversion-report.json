@@ -1,0 +1,30 @@
+{
+  "source_sha256": {
+    "geosite.dat": "73b54304118b6ecda262b87833e63d78f09474f24cc4b1c3794154e724cc76ce",
+    "geoip.dat": "dc719cdff86006b40da233ca2baf0e7ca5f5a68a886688a8494190424ffb95cf"
+  },
+  "outputs": {
+    "geosite-jp": {
+      "domain_suffix": 16421
+    },
+    "geoip-v4-jp": {
+      "ip_cidr": 3201,
+      "ipv6_entries_dropped": 668
+    },
+    "geosite-mm": {
+      "domain_suffix": 2268
+    },
+    "geoip-v4-mm": {
+      "ip_cidr": 235,
+      "ipv6_entries_dropped": 132
+    },
+    "geosite-ph": {
+      "domain_suffix": 91304
+    },
+    "geoip-v4-ph": {
+      "ip_cidr": 839,
+      "ipv6_entries_dropped": 377
+    }
+  },
+  "geosite_attribute_records_not_mapped": 0
+}
