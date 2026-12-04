@@ -1,0 +1,51 @@
+name: Convert Xray geodata to sing-box SRS
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1"
+  push:
+    paths:
+      - "converter/**"
+      - ".github/workflows/convert.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download pinned Xray DAT release assets
+        env:
+          GEOSITE_SHA256: 73b54304118b6ecda262b87833e63d78f09474f24cc4b1c3794154e724cc76ce
+          GEOIP_SHA256: dc719cdff86006b40da233ca2baf0e7ca5f5a68a886688a8494190424ffb95cf
+        run: |
+          set -euo pipefail
+          mkdir -p work dist
+          curl -fL --retry 3 https://github.com/xgatsby/onexray-assets/releases/download/v1.0.0/geosites_jp-mm-ph.dat -o work/geosite.dat
+          curl -fL --retry 3 https://github.com/xgatsby/onexray-assets/releases/download/v1.0.0/geoip_jp-mm-ph.dat -o work/geoip.dat
+          echo "$GEOSITE_SHA256  work/geosite.dat" | sha256sum -c -
+          echo "$GEOIP_SHA256  work/geoip.dat" | sha256sum -c -
+      - name: Convert protobuf DAT to sing-box source Rule Sets
+        run: python3 converter/convert.py --geosite work/geosite.dat --geoip work/geoip.dat --output dist --verify-pinned-sha256
+      - name: Compile and validate using sing-box 1.14.6
+        run: |
+          set -euo pipefail
+          for source in dist/*.json; do
+            name="$(basename "$source" .json)"
+            docker run --rm -v "$PWD/dist:/work" ghcr.io/sagernet/sing-box:v1.14.6 \
+              rule-set compile --output "/work/$name.srs" "/work/$name.json"
+          done
+          test "$(find dist -maxdepth 1 -name '*.srs' | wc -l)" -eq 6
+      - name: Upload generated rule sets and audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: sing-box-1.14.6-geodata-jp-mm-ph
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
