@@ -2,8 +2,6 @@ name: Convert Xray geodata to sing-box SRS
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "23 4 * * 1"
   push:
     paths:
       - "converter/**"
@@ -33,13 +31,26 @@ jobs:
           echo "$GEOIP_SHA256  work/geoip.dat" | sha256sum -c -
       - name: Convert protobuf DAT to sing-box source Rule Sets
         run: python3 converter/convert.py --geosite work/geosite.dat --geoip work/geoip.dat --output dist --verify-pinned-sha256
+      - name: Inspect generated source format
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib
+          for path in sorted(pathlib.Path("dist").glob("*.json")):
+              doc = json.loads(path.read_text())
+              assert doc.get("version") == 5, (path, doc.keys(), doc.get("version"))
+              assert isinstance(doc.get("rules"), list) and doc["rules"], path
+              print(path, "version=", doc["version"], "rule_objects=", len(doc["rules"]))
+          PY
+          head -n 12 dist/geosite-jp.json
       - name: Compile and validate using sing-box 1.14.6
         run: |
           set -euo pipefail
+          docker run --rm ghcr.io/sagernet/sing-box:v1.14.6 version
           for source in dist/*.json; do
             name="$(basename "$source" .json)"
             docker run --rm -v "$PWD/dist:/work" ghcr.io/sagernet/sing-box:v1.14.6 \
-              rule-set compile --output "/work/$name.srs" "/work/$name.json"
+              rule-set compile "/work/$name.json" --output "/work/$name.srs"
           done
           test "$(find dist -maxdepth 1 -name '*.srs' | wc -l)" -eq 6
       - name: Upload generated rule sets and audit report
