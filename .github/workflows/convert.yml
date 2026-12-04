@@ -36,7 +36,10 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import json, pathlib
-          for path in sorted(pathlib.Path("dist").glob("*.json")):
+          dist = pathlib.Path("dist")
+          sources = sorted([*dist.glob("geosite-*.json"), *dist.glob("geoip-v4-*.json")])
+          assert len(sources) == 6, [str(path) for path in sources]
+          for path in sources:
               doc = json.loads(path.read_text())
               assert doc.get("version") == 5, (path, doc.keys(), doc.get("version"))
               assert isinstance(doc.get("rules"), list) and doc["rules"], path
@@ -47,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm ghcr.io/sagernet/sing-box:v1.14.6 version
-          for source in dist/*.json; do
+          for source in dist/geosite-*.json dist/geoip-v4-*.json; do
             name="$(basename "$source" .json)"
             docker run --rm -v "$PWD/dist:/work" ghcr.io/sagernet/sing-box:v1.14.6 \
               rule-set compile "/work/$name.json" --output "/work/$name.srs"
